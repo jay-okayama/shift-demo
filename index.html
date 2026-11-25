@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>介護施設の勤務表を、ボタン1つで。｜勤務表 自動作成 × LINE デモ</title>
+<meta name="description" content="休み希望はLINEで集めて、ルールどおりに勤務表を自動作成。介護施設（架空）を舞台にした体験デモです。">
+<meta property="og:title" content="介護施設の勤務表を、ボタン1つで。">
+<meta property="og:description" content="休み希望はLINEで集めて、ルールどおりに勤務表を自動作成。体験デモ">
+<meta property="og:type" content="website">
+<style>
+:root{
+  --bg:#FBF7F0; --ink:#2B2A28; --sub:#6F6A62; --line:#E7E0D4; --card:#fff;
+  --accent:#C2703D; --accent-d:#A65A2B; --gold:#F2B705;
+  --line-green:#06C755; --chat-bg:#8CABD9;
+  --E:#E8930C; --D:#3A86D4; --L:#8E5CD9; --N:#253C78; --A:#8A94A6; --O:#D9534F;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+
+/* ---------- header ---------- */
+header{padding:22px 0 8px}
+.brand{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);font-weight:600}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--line-green)}
+.hero{padding:26px 0 10px;text-align:center}
+.hero .eyebrow{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent-d);background:#F6E6D8;border-radius:999px;padding:4px 12px;margin-bottom:12px}
+.hero h1{font-size:clamp(26px,4.6vw,40px);line-height:1.35;font-weight:800;letter-spacing:.01em}
+.hero h1 em{font-style:normal;background:linear-gradient(transparent 62%,#F9D9A6 62%)}
+.hero p{margin-top:12px;color:var(--sub);font-size:15px}
+
+/* ---------- controls / guide ---------- */
+.controls{position:sticky;top:0;z-index:20;background:rgba(251,247,240,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:12px 0;margin-top:14px;border-bottom:1px solid transparent}
+.controls.stuck{border-bottom-color:var(--line)}
+.ctrl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn-ctrl{padding:9px 16px;border-radius:999px;font-size:14px;font-weight:700;border:1.5px solid var(--ink);background:#fff}
+.btn-ctrl.play{background:var(--ink);color:#fff}
+.btn-ctrl:disabled{opacity:.4;cursor:default}
+.guide{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:10px;font-size:14px;font-weight:600;min-height:24px;text-align:center}
+.guide .step{flex:none;background:var(--gold);color:#3b2c00;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px}
+.progress{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.progress i{width:26px;height:4px;border-radius:2px;background:var(--line);transition:background .3s}
+.progress i.on{background:var(--gold)}
+
+/* ---------- stage ---------- */
+.stage{display:flex;justify-content:center;gap:44px;padding:26px 0 10px;flex-wrap:wrap}
+.device{display:flex;flex-direction:column;align-items:center;gap:12px}
+.device-label{font-size:13px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:6px}
+.device-label b{display:inline-block;color:#fff;border-radius:6px;font-size:11px;padding:1px 7px}
+.phone{width:350px;height:700px;border-radius:46px;background:#1d1d1f;padding:11px;box-shadow:0 24px 50px -18px rgba(60,40,10,.35),0 0 0 1px #000 inset;position:relative}
+.phone::before{content:"";position:absolute;top:19px;left:50%;transform:translateX(-50%);width:96px;height:26px;background:#1d1d1f;border-radius:16px;z-index:5}
+.screen{width:100%;height:100%;border-radius:36px;overflow:hidden;position:relative;background:#fff;display:flex;flex-direction:column}
+.statusbar{height:44px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 26px 6px;font-size:13px;font-weight:700}
+.statusbar .icons{font-size:11px;letter-spacing:2px}
+
+/* glow for next action */
+.glow{position:relative;animation:glow 1.4s ease-in-out infinite;z-index:2}
+@keyframes glow{0%,100%{box-shadow:0 0 0 2px var(--gold),0 0 10px 2px rgba(242,183,5,.55)}50%{box-shadow:0 0 0 3px var(--gold),0 0 22px 7px rgba(242,183,5,.75)}}
+
+/* ---------- LINE side ---------- */
+.line-app{flex:1;display:flex;flex-direction:column;background:var(--chat-bg);min-height:0;position:relative}
+.line-head{background:#fff;height:46px;flex:none;display:flex;align-items:center;padding:0 12px;gap:8px;border-bottom:1px solid #e5e5e5}
+.line-head .back{font-size:20px;color:#333;width:20px}
+.line-head .ttl{font-weight:700;font-size:15px;flex:1;display:flex;align-items:center;gap:6px}
+.line-head .ttl .badge{background:var(--line-green);color:#fff;font-size:9px;border-radius:3px;padding:0 4px;line-height:15px}
+.chat{flex:1;overflow-y:auto;padding:12px 10px 14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.date-chip{align-self:center;background:rgba(0,0,0,.18);color:#fff;font-size:10.5px;border-radius:999px;padding:2px 10px}
+.msg{display:flex;gap:7px;align-items:flex-start;max-width:92%;animation:pop .35s ease}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg .av{width:32px;height:32px;border-radius:50%;background:#fff;flex:none;display:grid;place-items:center;font-size:17px}
+.msg .bub{background:#fff;border-radius:16px;padding:8px 12px;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.msg .time{font-size:9.5px;color:#eef;align-self:flex-end;flex:none}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.msg.me .bub{background:#8DE055}
+.flex-card{background:#fff;border-radius:16px;overflow:hidden;width:226px;font-size:12.5px}
+.flex-card .fc-top{background:var(--accent);color:#fff;padding:10px 12px;font-weight:800;font-size:14px}
+.flex-card .fc-body{padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.flex-card .fc-row{display:flex;justify-content:space-between}
+.flex-card .fc-row span:first-child{color:#888}
+.flex-card .fc-btn{display:block;width:calc(100% - 20px);margin:4px 10px 10px;background:var(--line-green);color:#fff;font-weight:700;border-radius:8px;padding:8px;font-size:13px}
+.richmenu{flex:none;background:#fff;border-top:1px solid #ddd}
+.rm-toggle{width:100%;font-size:12px;font-weight:700;padding:7px;color:#444;display:flex;justify-content:center;gap:4px}
+.rm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#e9e9e9;overflow:hidden;transition:max-height .3s;max-height:200px}
+.rm-grid.closed{max-height:0}
+.rm-btn{background:#FFF8EE;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;color:#5a3a1c}
+.rm-btn .ico{font-size:26px;line-height:1}
+.rm-btn:active{background:#F6E6D8}
+/* リッチメニューは枠で切り取られるので、内側を光らせる＋「ここをタップ」バッジ */
+.rm-btn.glow,.rm-toggle.glow{animation:glowIn 1.1s ease-in-out infinite;box-shadow:none}
+@keyframes glowIn{0%,100%{background:#FFF1C2;box-shadow:inset 0 0 0 3px var(--gold)}50%{background:#FFDF7A;box-shadow:inset 0 0 0 4px #E5A100}}
+.rm-btn.glow::after{content:"👆 ここをタップ";position:absolute;top:7px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#E5A100;color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 8px;animation:bob 1.1s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
+.rm-btn.glow .ico{margin-top:14px}
+.start-hint{position:absolute;left:12px;right:12px;bottom:118px;background:#2B2A28;color:#fff;font-size:12px;font-weight:700;border-radius:12px;padding:9px 12px;text-align:center;z-index:4;animation:pop .4s ease}
+.start-hint::after{content:"";position:absolute;bottom:-7px;left:17%;border:7px solid transparent;border-bottom:0;border-top-color:#2B2A28}
+
+/* LIFF overlay */
+.liff{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:6}
+.liff.open{transform:none}
+.liff-head{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #eee;font-weight:700;font-size:14px}
+.liff-head .x{font-size:20px;width:28px;color:#555}
+.liff-body{flex:1;overflow-y:auto;padding:14px}
+.note-s{font-size:12px;color:var(--sub);margin-bottom:10px}
+.cal-h{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;font-weight:700;color:#888;margin-bottom:4px}
+.cal-h span:first-child{color:var(--O)} .cal-h span:last-child{color:var(--D)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cday{aspect-ratio:1/1.02;border-radius:10px;background:#F5F3EF;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative}
+.cday.sun{color:var(--O)} .cday.sat{color:var(--D)}
+.cday.empty{background:none}
+.cday.sel{background:var(--O);color:#fff}
+.cday.sel::after{content:"希望休";font-size:8.5px;font-weight:700}
+.cday .bd{font-size:10px;font-weight:800;color:#fff;border-radius:5px;padding:0 4px;line-height:15px}
+.cday.today-sel{outline:2px solid var(--ink)}
+.cday .wishmark{position:absolute;top:2px;right:3px;font-size:8px;color:var(--O)}
+.liff-foot{flex:none;padding:12px 14px 20px;border-top:1px solid #eee}
+.btn-main{width:100%;background:var(--line-green);color:#fff;font-weight:800;font-size:15px;border-radius:12px;padding:12px}
+.btn-main:disabled{background:#bfc5c0}
+.sel-info{font-size:12px;font-weight:700;margin-bottom:8px;text-align:center;color:var(--sub)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#F0EDE7;border-radius:10px;padding:3px;margin-bottom:12px}
+.tabs button{font-size:12.5px;font-weight:800;padding:8px 4px;border-radius:8px;color:#8a8378}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.sum-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.chip{background:#F5F3EF;border-radius:10px;padding:6px 4px;text-align:center}
+.chip b{display:block;font-size:17px}
+.chip span{font-size:10px;color:var(--sub);font-weight:700}
+.day-detail{margin-top:12px;background:#F5F3EF;border-radius:12px;padding:10px 12px;font-size:12.5px}
+.day-detail h4{font-size:13px;margin-bottom:6px}
+.dd-row{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.dd-row .lab{width:36px;flex:none;font-weight:800;font-size:11px;color:#fff;text-align:center;border-radius:5px}
+.dd-row.me-row{font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px;font-size:10.5px;color:var(--sub)}
+.legend span{display:flex;align-items:center;gap:3px}
+.legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+
+/* ---------- Admin side ---------- */
+.admin{flex:1;display:flex;flex-direction:column;background:#F4F1EC;min-height:0}
+.ad-head{flex:none;background:#fff;padding:8px 16px 10px;border-bottom:1px solid #eee}
+.ad-head small{font-size:10.5px;color:var(--sub);font-weight:700}
+.ad-head h3{font-size:17px;font-weight:800}
+.ad-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.card{background:#fff;border-radius:14px;padding:12px}
+.card h5{font-size:12px;color:var(--sub);font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.wish-count{font-size:22px;font-weight:800}
+.wish-count small{font-size:13px;color:var(--sub)}
+.avatars{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.avatars span{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:#E7F6EC;color:#147a3c;transition:all .3s}
+.avatars span.wait{background:#F3F0EA;color:#a49c90;border:1px dashed #cfc6b8}
+.rules{display:flex;flex-direction:column;gap:6px}
+.rule{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.45}
+.rule .ck{width:18px;height:18px;border-radius:50%;flex:none;border:1.5px solid #d8d1c5;display:grid;place-items:center;font-size:11px;color:#fff;transition:all .25s}
+.rule.ok .ck{background:#1E9E5A;border-color:#1E9E5A}
+.rule .tag{font-size:9.5px;font-weight:800;color:var(--accent-d);background:#F6E6D8;border-radius:4px;padding:0 5px;margin-left:4px}
+.rule .res{display:block;font-size:10.5px;color:#1E9E5A;font-weight:700;height:0;overflow:hidden;transition:height .25s}
+.rule.ok .res{height:16px}
+.btn-gen{width:100%;background:var(--accent);color:#fff;font-weight:800;font-size:16px;border-radius:14px;padding:14px;display:flex;justify-content:center;align-items:center;gap:6px}
+.btn-gen:disabled{background:#d6cfc4}
+.btn-gen.pub{background:var(--line-green)}
+.hint{font-size:11px;color:var(--sub);text-align:center;margin-top:6px}
+.grid-wrap{overflow-x:auto;border-radius:10px;border:1px solid #eee;scroll-behavior:smooth}
+table.sg{border-collapse:separate;border-spacing:0;font-size:10.5px}
+.sg th,.sg td{width:22px;min-width:22px;height:22px;text-align:center;padding:0}
+.sg thead th{font-size:9.5px;color:#888;font-weight:700;background:#FAF8F5;position:sticky;top:0}
+.sg thead th.sun{color:var(--O)} .sg thead th.sat{color:var(--D)}
+.sg .nm{position:sticky;left:0;background:#fff;min-width:46px;width:46px;text-align:left;padding-left:6px;font-weight:700;font-size:10.5px;z-index:1;border-right:1px solid #eee}
+.sg thead .nm{background:#FAF8F5;z-index:2}
+.sg tr.me .nm{color:var(--line-green)}
+.sg td .s{display:inline-block;width:19px;height:19px;line-height:19px;border-radius:5px;font-weight:800;color:#fff;transform:scale(0);transition:transform .2s}
+.sg td .s.in{transform:scale(1)}
+.sg td .s.O{background:none;color:#c9c2b6;font-weight:700}
+.sg td .s.O.w{color:var(--O);background:#FDE8E7}
+.sg td.col-now{background:#FFF6D6}
+.E{background:var(--E)} .D{background:var(--D)} .L{background:var(--L)} .N{background:var(--N)} .A{background:var(--A)} .O{background:var(--O)}
+.admin{position:relative}
+.sg td[data-c]{cursor:pointer}
+.sg td.ed .s{outline:2px dashed var(--gold);outline-offset:1px}
+.sg td.bad{background:#FDE2E1}
+.sg thead th.bad{background:#F9C9C6;color:#B42318}
+.edit-bar{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px;font-size:11px;color:var(--sub);font-weight:700;gap:8px}
+.btn-undo{font-size:11px;font-weight:800;border:1.5px solid #d6cfc4;border-radius:999px;padding:3px 10px;background:#fff}
+.btn-undo:disabled{opacity:.35}
+.rule.ng .ck{background:#E0A100;border-color:#E0A100}
+.rule.ng .ck::after{content:"!";font-weight:900}
+.rule.ng .ck{font-size:0}
+.rule.ng .ck::after{font-size:11px}
+.rule.ng .res{height:auto;color:#B45309}
+.issues{margin-top:8px;display:none;flex-direction:column;gap:3px;font-size:11px;color:#B45309;font-weight:700;background:#FFF7E6;border-radius:8px;padding:8px 10px}
+.issues.show{display:flex}
+.picker-bg{position:absolute;inset:0;background:rgba(0,0,0,.28);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;z-index:9}
+.picker-bg.show{opacity:1;visibility:visible}
+.picker{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px 22px;transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.picker-bg.show .picker{transform:none}
+.picker h6{font-size:14px;font-weight:800;margin-bottom:2px}
+.picker p{font-size:11px;color:var(--sub);margin-bottom:10px}
+.pk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pk-grid button{border-radius:12px;padding:10px 4px;font-weight:800;font-size:13px;color:#fff}
+.pk-grid button.O{background:#F3F0EA;color:var(--O)}
+.pk-grid button.cur{outline:3px solid var(--ink);outline-offset:2px}
+.pk-cancel{width:100%;margin-top:10px;font-size:13px;font-weight:700;color:var(--sub);padding:8px}
+.result{display:none}
+.result.show{display:block;animation:pop .4s ease}
+.result-top{display:flex;align-items:center;gap:10px}
+.result-top .big{font-size:26px}
+.result-top b{font-size:15px;display:block}
+.result-top small{font-size:11px;color:var(--sub)}
+.stat-t{width:100%;font-size:11px;border-collapse:collapse;margin-top:8px}
+.stat-t th{color:#999;font-weight:700;font-size:10px;text-align:center;padding:3px}
+.stat-t td{text-align:center;padding:3px;border-top:1px solid #f1ede6}
+.stat-t td:first-child{text-align:left;font-weight:700}
+.stat-t tr.me td{color:#0f8a3f;font-weight:800}
+.computing{display:none;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--accent-d)}
+.computing.show{display:flex}
+.spinner{width:14px;height:14px;border:2px solid #f0d9c6;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:absolute;left:12px;right:12px;top:52px;background:rgba(255,255,255,.97);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:12px;transform:translateY(-30px);opacity:0;visibility:hidden;transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .3s,visibility .3s;z-index:8}
+.toast.show{transform:none;opacity:1;visibility:visible}
+.toast .ic{width:32px;height:32px;border-radius:8px;background:var(--line-green);color:#fff;display:grid;place-items:center;font-weight:900;font-size:12px;flex:none}
+.toast b{display:block;font-size:12px}
+
+/* ---------- features ---------- */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:40px 0 10px}
+.feat{background:#fff;border-radius:18px;padding:22px 20px;border:1px solid var(--line)}
+.feat .num{font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.1em}
+.feat h3{font-size:18px;margin:6px 0 8px;line-height:1.45}
+.feat p{font-size:13.5px;color:var(--sub)}
+.rules-sec{margin-top:26px;background:#fff;border-radius:18px;padding:24px;border:1px solid var(--line)}
+.rules-sec h2{font-size:19px;margin-bottom:6px}
+.rules-sec>p{font-size:13.5px;color:var(--sub);margin-bottom:14px}
+.ex-rules{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 18px;font-size:13.5px}
+.ex-rules li{list-style:none;padding-left:20px;position:relative}
+.ex-rules li::before{content:"✓";position:absolute;left:0;color:#1E9E5A;font-weight:900}
+.notes{font-size:12px;color:var(--sub);padding:26px 0 50px;line-height:1.8}
+.notes li{list-style:none;padding-left:1em;text-indent:-1em}
+.notes li::before{content:"※"}
+footer{border-top:1px solid var(--line);padding:18px 0 34px;text-align:center;font-size:12px;color:var(--sub)}
+
+@media (max-width:820px){
+  .stage{gap:34px}
+  .features{grid-template-columns:1fr}
+  .ex-rules{grid-template-columns:1fr}
+}
+@media (max-width:380px){
+  .phone{width:calc(100vw - 24px);height:680px;border-radius:40px}
+}
+@media (prefers-reduced-motion:reduce){.glow{animation:none;box-shadow:0 0 0 3px var(--gold)}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="brand"><span class="dot"></span>勤務表の自動作成 × LINE公式アカウント</div>
+</header>
+
+<section class="wrap hero">
+  <span class="eyebrow">体験デモ｜グループホーム ひだまり（架空）</span>
+  <h1>介護施設の勤務表を、<br><em>ボタン1つで。</em></h1>
+  <p>休み希望はLINEで集めて、施設のルールどおりに自動で組み上げます。<br>光っているボタンを順番に押してみてください。</p>
+</section>
+
+<div class="controls" id="controls">
+  <div class="wrap">
+    <div class="ctrl-row">
+      <button class="btn-ctrl play" id="btnAuto">▶ 自動で流す</button>
+      <button class="btn-ctrl" id="btnReset">↺ 最初から</button>
+    </div>
+    <div class="guide"><span class="step" id="gStep">STEP 1</span><span id="gText"></span></div>
+    <div class="progress" id="prog"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="stage">
+    <!-- ===== スタッフのLINE ===== -->
+    <div class="device">
+      <div class="device-label"><b style="background:var(--line-green)">スタッフ</b>鈴木さんのスマホ（LINE）</div>
+      <div class="phone"><div class="screen">
+        <div class="statusbar" style="background:#fff"><span>9:41</span><span class="icons">▮▮▮ ◉</span></div>
+        <div class="line-app">
+          <div class="toast" id="toast"><div class="ic">LINE</div><div><b>グループホーム ひだまり</b>1月の勤務表ができました！</div></div>
+          <div class="line-head"><span class="back">‹</span><span class="ttl">グループホーム ひだまり<span class="badge">公式</span></span><span>☰</span></div>
+          <div class="chat" id="chat"></div>
+          <div class="start-hint" id="startHint">まずはここから！スタッフになったつもりで<br>「休み希望を出す」をタップしてください</div>
+          <div class="richmenu">
+            <button class="rm-toggle" id="rmToggle">メニュー <span id="rmArrow">▾</span></button>
+            <div class="rm-grid" id="rmGrid">
+              <button class="rm-btn" id="rmWish"><span class="ico">🗓️</span>休み希望を出す</button>
+              <button class="rm-btn" id="rmView"><span class="ico">📋</span>勤務表を見る</button>
+              <button class="rm-btn" id="rmNews"><span class="ico">📣</span>お知らせ</button>
+            </div>
+          </div>
+
+          <!-- 休み希望 -->
+          <div class="liff" id="liffWish">
+            <div class="liff-head"><button class="x" data-close="liffWish">×</button><span>1月の休み希望</span><span style="width:28px"></span></div>
+            <div class="liff-body">
+              <p class="note-s">休みたい日をタップ（<b>最大2日</b>まで）。締切：12月10日(木)</p>
+              <div class="cal-h"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+              <div class="cal" id="wishCal"></div>
+            </div>
+            <div class="liff-foot">
+              <div class="sel-info" id="selInfo">日付を選んでください</div>
+              <button class="btn-main" id="btnSend" disabled>この内容で送信する</button>
+            </div>
+          </div>
+
+          <!-- 勤務表 -->
+          <div class="liff" id="liffView">
+            <div class="liff-head"><button class="x" data-close="liffView">×</button><span>2027年1月 勤務表</span><span style="width:28px"></span></div>
+            <div class="liff-body" id="viewBody"></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ===== 管理者の画面 ===== -->
+    <div class="device">
+      <div class="device-label"><b style="background:var(--accent)">管理者</b>施設長のスマホ（勤務表づくり）</div>
+      <div class="phone"><div class="screen">
+        <div class="statusbar" style="background:#fff"><span>9:41</span><span class="icons">▮▮▮ ◉</span></div>
+        <div class="admin">
+          <div class="ad-head"><small>グループホーム ひだまり ／ 管理画面</small><h3>2027年1月の勤務表</h3></div>
+          <div class="ad-body" id="adBody">
+            <div class="card">
+              <h5>休み希望の提出状況 <span id="wishStatus" style="color:#b07b00">受付中</span></h5>
+              <div class="wish-count"><span id="wishNum">9</span><small> / 10名 提出済み</small></div>
+              <div class="avatars" id="avatars"></div>
+            </div>
+            <div class="card">
+              <h5>この施設のルール <span style="font-weight:700;font-size:10.5px">7項目</span></h5>
+              <div class="rules" id="rules"></div>
+            </div>
+            <div>
+              <button class="btn-gen" id="btnGen" disabled>⚡ 自動で作成する</button>
+              <p class="hint" id="genHint">全員の休み希望がそろうと作成できます</p>
+            </div>
+            <div class="computing" id="computing"><span class="spinner"></span><span id="compText">組み合わせを検討中…</span></div>
+            <div class="card result" id="gridCard">
+              <h5>勤務表 <span style="font-weight:700;font-size:10.5px">← 横にスクロール</span></h5>
+              <div class="grid-wrap" id="gridWrap"></div>
+              <div class="edit-bar" id="editBar" style="display:none"><span>✏️ マスをタップで手動変更</span><button class="btn-undo" id="btnUndo" disabled>↩ 1つ戻す</button></div>
+              <div class="legend">
+                <span><i class="E"></i>早番</span><span><i class="D"></i>日勤</span><span><i class="L"></i>遅番</span><span><i class="N"></i>夜勤</span><span><i class="A"></i>明け</span><span><i style="background:#FDE8E7;border:1px solid var(--O)"></i>希望休</span>
+              </div>
+            </div>
+            <div class="card result" id="resCard">
+              <div class="result-top"><span class="big" id="resIcon">✅</span><div><b id="resTitle">作成完了｜ルール違反 0件</b><small id="resSub"></small></div></div>
+              <div class="issues" id="issues"></div>
+              <table class="stat-t" id="statT"></table>
+            </div>
+            <div class="result" id="pubWrap">
+              <button class="btn-gen pub" id="btnPub">📣 LINEで全員に公開する</button>
+              <p class="hint" id="pubHint">スタッフ全員のLINEに「勤務表ができました」と届きます</p>
+            </div>
+            <div style="height:8px"></div>
+          </div>
+          <div class="picker-bg" id="pickerBg"><div class="picker">
+            <h6 id="pkTitle"></h6><p>勤務を選ぶと、ルールをその場で再チェックします</p>
+            <div class="pk-grid" id="pkGrid"></div>
+            <button class="pk-cancel" id="pkCancel">キャンセル</button>
+          </div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <section class="features">
+    <div class="feat"><div class="num">01</div><h3>ルールを守って、<br>ボタン1つで自動作成</h3><p>夜勤明けの休み、連勤の上限、夜勤できる人の条件…。施設のルールを一度設定すれば、毎月の勤務表づくりは数秒で終わります。手直しもマスをタップするだけで、ルールに合わない変更はその場でお知らせします。</p></div>
+    <div class="feat"><div class="num">02</div><h3>休み希望はLINEで集めて、<br>そのまま反映</h3><p>紙やメモで集めていた希望休を、スタッフがLINEから提出。集計や転記はもう要りません。提出状況もひと目でわかります。</p></div>
+    <div class="feat"><div class="num">03</div><h3>スタッフは、<br>いつでもLINEで確認</h3><p>完成した勤務表はLINEのメニューから。休憩室の掲示板を見に行かなくても、自分のシフトも、全員の勤務表も、その日のメンバーもすぐわかります。</p></div>
+  </section>
+
+  <section class="rules-sec">
+    <h2>ルールは施設ごとにお作りします</h2>
+    <p>このデモでは下の7つを使っています。人数配置や資格、曜日ごとの条件など、実際の運用に合わせてヒアリングして組み込みます。</p>
+    <ul class="ex-rules">
+      <li>毎日の必要人数（早番1・日勤3・遅番1・夜勤1）</li>
+      <li>夜勤 → 明け → 休み の流れを自動で確保</li>
+      <li>休み希望はすべて反映</li>
+      <li>連続勤務は5日まで</li>
+      <li>遅番の翌日に早番を入れない</li>
+      <li>夜勤は経験者のみ（新人は除外）</li>
+      <li>夜勤回数・公休日数をみんなで均等に</li>
+    </ul>
+  </section>
+
+  <ul class="notes">
+    <li>施設名・スタッフ名・勤務内容はすべて架空のデモ用データです。</li>
+    <li>このデモはブラウザ上だけで動いています。実際の導入では、Googleスプレッドシートとの連携や、LINE公式アカウントのリッチメニューの設定まで行います。</li>
+    <li>「勤務表ができました」などのお知らせ配信は、LINE公式アカウントの月間メッセージ通数にカウントされます。スタッフがメニューから勤務表を開く操作はカウントされません。</li>
+  </ul>
+</main>
+
+<footer>勤務表 自動作成 × LINE 体験デモ ／ 制作：アシスト職人</footer>
+
+<script>
+// ===== 勤務表 自動作成ロジック =====
+const SHIFT = { E: '早', D: '日', L: '遅', N: '夜', A: '明', O: '休' };
+const NEED = { E: 1, D: 3, L: 1, N: 1 };
+const MAX_CONSEC = 5;
+const DAYS = 31; // 2027年1月
+const START_DOW = 5; // 1/1 = 金
+
+const STAFF = [
+  { name: '山田', full: '山田 和子', night: true,  role: 'リーダー' },
+  { name: '佐藤', full: '佐藤 健',   night: true },
+  { name: '高橋', full: '高橋 美穂', night: true },
+  { name: '田中', full: '田中 翔',   night: true },
+  { name: '鈴木', full: '鈴木 さくら', night: true },
+  { name: '伊藤', full: '伊藤 恵',   night: true },
+  { name: '渡辺', full: '渡辺 誠',   night: true },
+  { name: '中村', full: '中村 由香', night: true },
+  { name: '小林', full: '小林 陽菜', night: false, role: '新人' },
+  { name: '加藤', full: '加藤 大輝', night: false, role: '新人' },
+];
+const ME = 4; // LINEを見ている「鈴木さん」
+
+// 他スタッフの休み希望（日付は1始まり）
+const BASE_WISHES = {
+  0: [4, 17], 1: [10, 11], 2: [1, 2, 25], 3: [15], 5: [6, 20],
+  6: [3, 28], 7: [12, 13], 8: [8, 22], 9: [19, 30],
+};
+// 12/31の状態（前月からの引き継ぎ）
+const CARRY = { 3: 'N', 6: 'A' };
+
+function generateOnce(wishes, seed) {
+  const n = STAFF.length;
+  const grid = Array.from({ length: n }, () => Array(DAYS).fill(null));
+  const wish = Array.from({ length: n }, (_, i) => new Set(wishes[i] || []));
+  const cnt = Array.from({ length: n }, () => ({ E: 0, D: 0, L: 0, N: 0, A: 0, O: 0, work: 0 }));
+  const consec = Array(n).fill(0);
+  let relaxed = 0;
+  const prevOf = (s, d) => (d === 0 ? CARRY[s] || 'O' : grid[s][d - 1]);
+  const lastNight = Array(n).fill(-99);
+  const futureWish = (s, d) => { let c = 0; for (const w of wish[s]) if (w > d + 1) c++; return c; };
+  if (CARRY) for (const s in CARRY) consec[s] = 2;
+
+  for (let d = 0; d < DAYS; d++) {
+    const day = d + 1;
+    const free = new Set();
+    for (let s = 0; s < n; s++) {
+      const p = prevOf(s, d);
+      if (p === 'N') grid[s][d] = 'A';
+      else if (p === 'A') grid[s][d] = 'O';
+      else if (wish[s].has(day)) grid[s][d] = 'O';
+      else free.add(s);
+    }
+    const score = (s, k) => (cnt[s].work - futureWish(s, d)) * 10 + cnt[s][k] * 3 + consec[s] * 2
+      + (k === 'N' ? Math.max(0, 6 - (d - lastNight[s])) * 8 : 0) + ((s * 7 + d * 3 + seed * 11) % 13) * 0.3;
+    const pick = (k, ok) => {
+      let c = [...free].filter(s => ok(s, MAX_CONSEC));
+      if (!c.length) { c = [...free].filter(s => ok(s, MAX_CONSEC + 1)); if (c.length) relaxed++; }
+      if (!c.length) return false;
+      c.sort((a, b) => score(a, k) - score(b, k));
+      grid[c[0]][d] = k; free.delete(c[0]); return true;
+    };
+    // 夜勤：経験者のみ／明けまで含めて連勤上限内／翌日に希望休なし
+    pick('N', (s, mx) => STAFF[s].night && consec[s] + 2 <= mx && !wish[s].has(day + 1) && cnt[s].N < 4)
+      || pick('N', (s, mx) => STAFF[s].night && consec[s] + 2 <= mx && !wish[s].has(day + 1));
+    // 早番：前日が遅番の人は不可
+    pick('E', (s, mx) => consec[s] + 1 <= mx && prevOf(s, d) !== 'L');
+    pick('L', (s, mx) => consec[s] + 1 <= mx);
+    for (let i = 0; i < NEED.D; i++) pick('D', (s, mx) => consec[s] + 1 <= mx);
+    for (const s of free) grid[s][d] = 'O';
+    for (let s = 0; s < n; s++) {
+      const k = grid[s][d];
+      cnt[s][k]++;
+      if (k === 'N') lastNight[s] = d;
+      if (k === 'O') consec[s] = 0; else { consec[s]++; cnt[s].work++; }
+    }
+  }
+  return { grid, cnt, relaxed, check: validate(grid, wish) };
+}
+
+function quality(r) {
+  const c = r.check;
+  let bad = 0;
+  for (const k of ['need', 'flow', 'wish', 'consec', 'lateEarly', 'nightQual']) if (!c[k]) bad += 100;
+  if (!c.nightFair) bad += 10;
+  if (!c.offFair) bad += 10;
+  return bad + r.relaxed * 100 + r.clump;
+}
+// 夜勤の「詰まり具合」（間隔が短いほど減点）
+function clump(grid) {
+  let p = 0;
+  for (const row of grid) { let last = -99; row.forEach((k, d) => { if (k === 'N') { if (d - last < 6) p += 6 - (d - last); last = d; } }); }
+  return p;
+}
+function generate(wishes) {
+  let best = null, tried = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const r = generateOnce(wishes, seed); r.clump = clump(r.grid); r.q = quality(r); tried++;
+    if (!best || r.q < best.q) best = r;
+  }
+  best.tried = tried;
+  return best;
+}
+
+function validate(grid, wish) {
+  const n = STAFF.length;
+  const r = { need: true, flow: true, wish: true, wishCount: 0, consec: true, lateEarly: true, nightQual: true };
+  for (let d = 0; d < DAYS; d++) {
+    for (const k in NEED) if (grid.filter(row => row[d] === k).length !== NEED[k]) r.need = false;
+  }
+  const nights = [], offs = [];
+  for (let s = 0; s < n; s++) {
+    let c = CARRY[s] ? 2 : 0;
+    const row = grid[s];
+    for (let d = 0; d < DAYS; d++) {
+      const p = d === 0 ? CARRY[s] || 'O' : row[d - 1];
+      const k = row[d];
+      if (p === 'N' && k !== 'A') r.flow = false;
+      if (p === 'A' && k !== 'O') r.flow = false;
+      if (k === 'A' && p !== 'N') r.flow = false;
+      if (p === 'L' && k === 'E') r.lateEarly = false;
+      if (k === 'N' && !STAFF[s].night) r.nightQual = false;
+      if (k === 'O') c = 0; else { c++; if (c > MAX_CONSEC) r.consec = false; }
+    }
+    for (const w of wish[s]) { r.wishCount++; if (row[w - 1] !== 'O') r.wish = false; }
+    if (STAFF[s].night) nights.push(row.filter(k => k === 'N').length);
+    offs.push(row.filter(k => k === 'O').length);
+  }
+  r.nightRange = [Math.min(...nights), Math.max(...nights)];
+  r.offRange = [Math.min(...offs), Math.max(...offs)];
+  r.nightFair = r.nightRange[1] - r.nightRange[0] <= 1;
+  r.offFair = r.offRange[1] - r.offRange[0] <= 1;
+  return r;
+}
+
+if (typeof module !== 'undefined') module.exports = { generate, quality, STAFF, BASE_WISHES, DAYS, ME };
+
+</script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const SH = { E:'早', D:'日', L:'遅', N:'夜', A:'明', O:'休' };
+const SH_FULL = { E:'早番', D:'日勤', L:'遅番', N:'夜勤', A:'明け', O:'休み' };
+const DOW = ['日','月','火','水','木','金','土'];
+const dowOf = d => (START_DOW + d - 1) % 7;
+const fmt = d => `1/${d}(${DOW[dowOf(d)]})`;
+const SUGGEST = [9, 23];
+const RULES = [
+  { t:'毎日の必要人数', d:'早番1・日勤3・遅番1・夜勤1', key:'need', res:() => '31日間すべて充足' },
+  { t:'夜勤 → 明け → 休み', d:'夜勤の翌日は明け、その翌日は休み', key:'flow', res:() => 'すべての夜勤で確保' },
+  { t:'休み希望を反映', d:'LINEで出された希望休', key:'wish', res:c => `${c.wishCount}件すべて反映` },
+  { t:'連続勤務は5日まで', d:'', key:'consec', res:() => '上限超えなし' },
+  { t:'遅番の翌日に早番を入れない', d:'', key:'lateEarly', res:() => '該当なし' },
+  { t:'夜勤は経験者のみ', d:'新人2名は夜勤なし', key:'nightQual', res:() => '新人の夜勤 0回' },
+  { t:'夜勤・公休を均等に', d:'', key:'fair', soft:true, res:c => `夜勤 ${c.nightRange[0]}〜${c.nightRange[1]}回／公休 ${c.offRange[0]}〜${c.offRange[1]}日` },
+];
+
+let interacted = false, viewMode = 'me', step = 0, myWish = [], result = null, auto = false, autoTimer = null, viewDay = null, rmOpen = true;
+const stepText = [
+  '鈴木さんのスマホ（スタッフのLINE）の下にある「休み希望を出す」をタップ',
+  '休みたい日を2つ選んで、送信',
+  '管理者の画面で「自動で作成する」をタップ',
+  '「LINEで全員に公開する」をタップ',
+  'スタッフのLINEに届いたお知らせから「勤務表を見る」',
+  '日付をタップすると、その日のメンバーが見られます',
+  '「全員の勤務表」タブで、スタッフ全員の勤務表も見られます',
+];
+
+/* ---------- chat ---------- */
+function addMsg(html, opts = {}) {
+  const chat = $('chat');
+  const el = document.createElement('div');
+  el.className = 'msg' + (opts.me ? ' me' : '');
+  el.innerHTML = (opts.me ? '' : '<div class="av">🏡</div>') +
+    (opts.raw ? html : `<div class="bub">${html}</div>`) + `<span class="time">${opts.time || '9:41'}</span>`;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+function initChat() {
+  $('chat').innerHTML = '<span class="date-chip">12月1日(火)</span>';
+  addMsg('【1月の勤務表】\n休み希望の受付を始めました🗓\n\n下のメニュー「休み希望を出す」から提出してください。\n締切：12月10日(木)', { time: '18:00' });
+}
+
+/* ---------- wish calendar ---------- */
+function buildWishCal() {
+  const cal = $('wishCal'); cal.innerHTML = '';
+  for (let i = 0; i < START_DOW; i++) cal.insertAdjacentHTML('beforeend', '<div class="cday empty"></div>');
+  for (let d = 1; d <= DAYS; d++) {
+    const b = document.createElement('button');
+    const w = dowOf(d);
+    b.className = 'cday' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '');
+    b.dataset.d = d; b.textContent = d;
+    b.onclick = () => toggleWish(d);
+    cal.appendChild(b);
+  }
+}
+function toggleWish(d) {
+  if (step !== 1) return;
+  const i = myWish.indexOf(d);
+  if (i >= 0) myWish.splice(i, 1);
+  else if (myWish.length < 2) myWish.push(d);
+  myWish.sort((a, b) => a - b);
+  document.querySelectorAll('#wishCal .cday[data-d]').forEach(el => el.classList.toggle('sel', myWish.includes(+el.dataset.d)));
+  $('selInfo').textContent = myWish.length ? `選択中：${myWish.map(fmt).join('・')}` : '日付を選んでください';
+  $('btnSend').disabled = !myWish.length;
+  refreshGlow();
+}
+
+/* ---------- admin ---------- */
+function buildAdmin() {
+  $('avatars').innerHTML = STAFF.map((s, i) => `<span id="av${i}" class="${i === ME ? 'wait' : ''}">${s.name}${i === ME ? '（未）' : ' ✓'}</span>`).join('');
+  $('wishNum').textContent = '9';
+  $('wishStatus').textContent = '受付中'; $('wishStatus').style.color = '#b07b00';
+  $('rules').innerHTML = RULES.map((r, i) => `<div class="rule" id="rule${i}"><span class="ck">✓</span><div>${r.t}${r.soft ? '<span class="tag">なるべく</span>' : ''}${r.d ? `<br><span style="color:#999;font-size:10.5px">${r.d}</span>` : ''}<span class="res" id="ruleRes${i}"></span></div></div>`).join('');
+  $('btnGen').disabled = true; $('btnGen').textContent = '⚡ 自動で作成する';
+  $('genHint').textContent = '全員の休み希望がそろうと作成できます';
+  ['gridCard', 'resCard', 'pubWrap'].forEach(id => $(id).classList.remove('show'));
+  $('computing').classList.remove('show');
+  $('btnPub').disabled = false; $('btnPub').textContent = '📣 LINEで全員に公開する';
+  $('adBody').scrollTop = 0;
+}
+
+function gridHTML(res, shown, staffView) {
+  const wishes = { ...BASE_WISHES, [ME]: myWish };
+  let h = '<table class="sg"><thead><tr><th class="nm">名前</th>';
+  for (let d = 1; d <= DAYS; d++) { const w = dowOf(d); h += `<th data-h="${d - 1}" class="${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}">${d}<br>${DOW[w]}</th>`; }
+  h += '</tr></thead><tbody>';
+  STAFF.forEach((s, i) => {
+    h += `<tr class="${i === ME ? 'me' : ''}" data-s="${i}"><td class="nm">${s.name}</td>`;
+    res.grid[i].forEach((k, d) => {
+      // スタッフ画面では、他の人の「希望休」は普通の休みとして表示（プライバシー配慮）
+      const isW = (wishes[i] || []).includes(d + 1) && (!staffView || i === ME);
+      h += `<td data-c="${d}"><span class="s ${k}${k === 'O' && isW ? ' w' : ''}${shown ? ' in' : ''}">${k === 'O' ? (isW ? '希' : '・') : SH[k]}</span></td>`;
+    });
+    h += '</tr>';
+  });
+  return h + '</tbody></table>';
+}
+function renderGrid(res) { $('gridWrap').innerHTML = gridHTML(res, false, false); }
+
+async function generateFlow() {
+  if (step !== 2) return;
+  setStep(-1);
+  generating = true;
+  $('btnGen').disabled = true;
+  $('computing').classList.add('show');
+  const texts = ['休み希望 20件を確認中…', '夜勤の割り当てを検討中…', '60通りの組み合わせを比較中…'];
+  for (const t of texts) { $('compText').textContent = t; await wait(420); }
+  const t0 = performance.now();
+  result = generate({ ...BASE_WISHES, [ME]: myWish });
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  $('computing').classList.remove('show');
+  renderGrid(result);
+  $('gridCard').classList.add('show');
+  $('gridCard').scrollIntoView({ block: 'nearest' });
+  $('adBody').scrollTop = $('gridCard').offsetTop - 60;
+  const wrap = $('gridWrap');
+  for (let d = 0; d < DAYS; d++) {
+    wrap.querySelectorAll(`td[data-c="${d}"]`).forEach(td => { td.classList.add('col-now'); td.firstChild.classList.add('in'); });
+    const cell = wrap.querySelector(`td[data-c="${d}"]`);
+    wrap.scrollLeft = Math.max(0, cell.offsetLeft - wrap.clientWidth + 60);
+    await wait(55);
+    wrap.querySelectorAll(`td[data-c="${d}"]`).forEach(td => td.classList.remove('col-now'));
+  }
+  await wait(250);
+  wrap.scrollLeft = 0;
+  // rules check
+  for (let i = 0; i < RULES.length; i++) { updateChecks(i); await wait(140); }
+  const ruleCard = $('rules').closest('.card');
+  $('adBody').scrollTop = ruleCard.offsetTop - 12;
+  await wait(900);
+  // result
+  $('resSub').textContent = `計算 ${ms}ミリ秒｜${result.tried}通りから最適なものを採用`;
+  updateStats();
+  generating = false;
+  $('resCard').classList.add('show');
+  $('pubWrap').classList.add('show');
+  $('editBar').style.display = 'flex';
+  $('genHint').textContent = '作成済み（もう一度押すと作り直せます）';
+  $('btnGen').textContent = '✓ 作成しました';
+  await wait(50);
+  $('adBody').scrollTop = $('resCard').offsetTop - 12;
+  setStep(3);
+}
+
+/* ---------- ルール監査（手動変更のたびに実行） ---------- */
+function audit(grid) {
+  const wishes = { ...BASE_WISHES, [ME]: myWish };
+  const iss = [];
+  const add = (key, text, cells, col) => iss.push({ key, text, cells: cells || [], col });
+  for (let d = 0; d < DAYS; d++) for (const k in NEED) {
+    const c = grid.filter(r => r[d] === k).length;
+    if (c !== NEED[k]) add('need', `${fmt(d + 1)} ${SH_FULL[k]}が${c}人（必要${NEED[k]}人）`, [], d);
+  }
+  const nights = [], offs = [];
+  let wishCount = 0;
+  STAFF.forEach((st, s) => {
+    const row = grid[s];
+    let c = CARRY[s] ? 2 : 0;
+    for (let d = 0; d < DAYS; d++) {
+      const p = d === 0 ? (CARRY[s] || 'O') : row[d - 1], k = row[d], at = `${st.name} ${fmt(d + 1)}`;
+      if (p === 'N' && k !== 'A') add('flow', `${at}：夜勤の翌日が「明け」ではありません`, [[s, d]]);
+      else if (p === 'A' && k !== 'O') add('flow', `${at}：明けの翌日が休みではありません`, [[s, d]]);
+      else if (k === 'A' && p !== 'N') add('flow', `${at}：夜勤のない「明け」です`, [[s, d]]);
+      if (p === 'L' && k === 'E') add('lateEarly', `${at}：遅番の翌日に早番です`, [[s, d]]);
+      if (k === 'N' && !st.night) add('nightQual', `${at}：${st.name}さんは夜勤に入れません`, [[s, d]]);
+      if (k === 'O') c = 0; else { c++; if (c === MAX_CONSEC + 1) add('consec', `${at}：${c}連勤になっています`, [[s, d]]); }
+    }
+    for (const w of wishes[s] || []) { wishCount++; if (row[w - 1] !== 'O') add('wish', `${st.name} ${fmt(w)}：希望休に勤務が入っています`, [[s, w - 1]]); }
+    if (st.night) nights.push(row.filter(k => k === 'N').length);
+    offs.push(row.filter(k => k === 'O').length);
+  });
+  const nightRange = [Math.min(...nights), Math.max(...nights)], offRange = [Math.min(...offs), Math.max(...offs)];
+  const fair = nightRange[1] - nightRange[0] <= 1 && offRange[1] - offRange[0] <= 1;
+  return { iss, fair, c: { wishCount, nightRange, offRange } };
+}
+function updateChecks(only) {
+  const a = audit(result.grid);
+  RULES.forEach((r, i) => {
+    if (only !== undefined && only !== i) return;
+    const list = a.iss.filter(x => x.key === r.key);
+    const ok = r.key === 'fair' ? a.fair : !list.length;
+    const el = $('rule' + i);
+    el.classList.toggle('ok', ok); el.classList.toggle('ng', !ok);
+    $('ruleRes' + i).textContent = ok ? '✓ ' + r.res(a.c)
+      : r.key === 'fair' ? '△ ばらつき：' + r.res(a.c) : `⚠ ${list[0].text}${list.length > 1 ? `（ほか${list.length - 1}件）` : ''}`;
+  });
+  return a;
+}
+function updateStats() {
+  const a = audit(result.grid), n = a.iss.length;
+  const changed = undoStack.length > 0;
+  $('resIcon').textContent = n ? '⚠️' : '✅';
+  $('resTitle').textContent = n ? `要確認｜ルールに合わない箇所 ${n}件` : changed ? `手動変更 ${edited.size}か所｜ルール違反 0件` : '作成完了｜ルール違反 0件';
+  $('issues').innerHTML = a.iss.slice(0, 6).map(x => `<span>⚠ ${x.text}</span>`).join('') + (n > 6 ? `<span>ほか ${n - 6}件</span>` : '');
+  $('issues').classList.toggle('show', n > 0);
+  let t = '<tr><th>名前</th><th>夜勤</th><th>公休</th><th>希望休</th></tr>';
+  const wishes = { ...BASE_WISHES, [ME]: myWish };
+  STAFF.forEach((s, i) => {
+    const row = result.grid[i];
+    const n = row.filter(k => k === 'N').length, o = row.filter(k => k === 'O').length, w = (wishes[i] || []).length;
+    t += `<tr class="${i === ME ? 'me' : ''}"><td>${s.name}${i === ME ? '（あなた）' : ''}</td><td>${s.night ? n + '回' : '—'}</td><td>${o}日</td><td>${w}/${w} ✓</td></tr>`;
+  });
+  $('statT').innerHTML = t;
+  return a;
+}
+
+/* ---------- 手動変更 ---------- */
+let edited = new Set(), undoStack = [], editing = null, generating = false;
+function markGrid(a) {
+  const wrap = $('gridWrap');
+  wrap.querySelectorAll('.bad').forEach(el => el.classList.remove('bad'));
+  wrap.querySelectorAll('td.ed').forEach(el => el.classList.remove('ed'));
+  for (const key of edited) { const [s, d] = key.split('-'); wrap.querySelector(`tr[data-s="${s}"] td[data-c="${d}"]`)?.classList.add('ed'); }
+  for (const x of a.iss) {
+    x.cells.forEach(([s, d]) => wrap.querySelector(`tr[data-s="${s}"] td[data-c="${d}"]`)?.classList.add('bad'));
+    if (x.col !== undefined) wrap.querySelector(`th[data-h="${x.col}"]`)?.classList.add('bad');
+  }
+}
+function refreshEdit() {
+  const wrap = $('gridWrap'), sl = wrap.scrollLeft;
+  wrap.innerHTML = gridHTML(result, true, false);
+  wrap.scrollLeft = sl;
+  updateChecks();
+  const a = updateStats();
+  markGrid(a);
+  $('btnUndo').disabled = !undoStack.length;
+  if ($('liffView').classList.contains('open')) renderView();
+}
+$('gridWrap').addEventListener('click', e => {
+  const td = e.target.closest('td[data-c]');
+  if (!td || !result || generating || step < 3 || auto) return;
+  const s = +td.parentElement.dataset.s, d = +td.dataset.c;
+  editing = { s, d };
+  const cur = result.grid[s][d];
+  $('pkTitle').textContent = `${fmt(d + 1)}　${STAFF[s].full} さん`;
+  $('pkGrid').innerHTML = ['E', 'D', 'L', 'N', 'A', 'O'].map(k => `<button class="${k}${k === cur ? ' cur' : ''}" data-k="${k}">${SH_FULL[k]}</button>`).join('');
+  $('pickerBg').classList.add('show');
+});
+$('pkGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b || !editing) return;
+  const { s, d } = editing, k = b.dataset.k, prev = result.grid[s][d];
+  $('pickerBg').classList.remove('show'); editing = null;
+  if (k === prev) return;
+  undoStack.push({ s, d, prev });
+  result.grid[s][d] = k; edited.add(`${s}-${d}`);
+  refreshEdit();
+});
+const closePicker = () => { $('pickerBg').classList.remove('show'); editing = null; };
+$('pkCancel').onclick = closePicker;
+$('pickerBg').addEventListener('click', e => { if (e.target === $('pickerBg')) closePicker(); });
+$('btnUndo').onclick = () => {
+  const u = undoStack.pop(); if (!u) return;
+  result.grid[u.s][u.d] = u.prev;
+  if (!undoStack.some(x => x.s === u.s && x.d === u.d)) edited.delete(`${u.s}-${u.d}`);
+  refreshEdit();
+};
+
+async function publish() {
+  if (step !== 3) return;
+  setStep(-1);
+  $('btnPub').disabled = true; $('btnPub').textContent = '✓ 公開しました';
+  $('pubHint').textContent = '公開後に手直ししても、スタッフのLINEの勤務表にそのまま反映されます';
+  $('wishStatus').textContent = '公開済み'; $('wishStatus').style.color = '#1E9E5A';
+  await wait(500);
+  $('toast').classList.add('show');
+  await wait(1700);
+  $('toast').classList.remove('show');
+  const row = result.grid[ME];
+  const n = row.filter(k => k === 'N').length, o = row.filter(k => k === 'O').length;
+  $('chat').insertAdjacentHTML('beforeend', '<span class="date-chip">12月11日(金)</span>');
+  addMsg(`<div class="flex-card"><div class="fc-top">📅 1月の勤務表ができました</div><div class="fc-body"><div class="fc-row"><span>鈴木さんの夜勤</span><b>${n}回</b></div><div class="fc-row"><span>公休</span><b>${o}日</b></div><div class="fc-row"><span>希望休</span><b>${myWish.length}日 すべて反映</b></div></div><button class="fc-btn" id="fcView">勤務表を見る</button></div>`, { raw: true, time: '9:00' });
+  $('fcView').onclick = openView;
+  setStep(4);
+}
+
+/* ---------- view (staff) ---------- */
+function renderView() {
+  const tabs = `<div class="tabs"><button id="tabMe" class="${viewMode === 'me' ? 'on' : ''}">自分のシフト</button><button id="tabAll" class="${viewMode === 'all' ? 'on' : ''}">全員の勤務表</button></div>`;
+  if (viewMode === 'all') {
+    $('viewBody').innerHTML = tabs + `<p class="note-s">スタッフ10名の1月の勤務表です（← 横にスクロール）。あなたの行は緑色です。</p>
+      <div class="grid-wrap" id="allWrap">${gridHTML(result, true, true)}</div>
+      <div class="legend"><span><i class="E"></i>早番</span><span><i class="D"></i>日勤</span><span><i class="L"></i>遅番</span><span><i class="N"></i>夜勤</span><span><i class="A"></i>明け</span><span>・ 休み</span></div>
+      <p class="note-s" style="margin-top:12px">交換の相談や、誰と同じ勤務かの確認に。施設の方針に合わせて「自分のシフトだけ見せる」設定にもできます。</p>`;
+    bindTabs();
+    return;
+  }
+  const row = result.grid[ME];
+  const n = row.filter(k => k === 'N').length, o = row.filter(k => k === 'O').length;
+  let h = tabs + `<p class="note-s"><b style="color:var(--ink)">鈴木 さくら さん</b> の1月のシフト</p>
+  <div class="sum-chips"><div class="chip"><b>${n}回</b><span>夜勤</span></div><div class="chip"><b>${o}日</b><span>公休</span></div><div class="chip"><b style="color:#1E9E5A">${myWish.length}/${myWish.length}</b><span>希望休 反映</span></div></div>
+  <div class="cal-h"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div><div class="cal" id="viewCal">`;
+  for (let i = 0; i < START_DOW; i++) h += '<div class="cday empty"></div>';
+  for (let d = 1; d <= DAYS; d++) {
+    const k = row[d - 1], w = dowOf(d);
+    const isW = myWish.includes(d);
+    h += `<button class="cday${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}${viewDay === d ? ' today-sel' : ''}" data-v="${d}">${isW ? '<span class="wishmark">●</span>' : ''}${d}<span class="bd ${k}" ${k === 'O' ? 'style="background:none;color:var(--O)"' : ''}>${SH[k]}</span></button>`;
+  }
+  h += '</div><div id="dayDetail"></div><div class="legend"><span><i class="E"></i>早番</span><span><i class="D"></i>日勤</span><span><i class="L"></i>遅番</span><span><i class="N"></i>夜勤</span><span><i class="A"></i>明け</span><span style="color:var(--O)">● 希望休</span></div>';
+  $('viewBody').innerHTML = h;
+  document.querySelectorAll('#viewCal [data-v]').forEach(b => b.onclick = () => pickDay(+b.dataset.v));
+  if (viewDay) showDay(viewDay);
+  bindTabs();
+}
+function bindTabs() {
+  $('tabMe').onclick = () => { viewMode = 'me'; renderView(); refreshGlow(); };
+  $('tabAll').onclick = () => { viewMode = 'all'; renderView(); if (step === 6) setStep(7); else refreshGlow(); };
+}
+function pickDay(d) {
+  viewDay = d; renderView();
+  if (step === 5) { setStep(6); } else refreshGlow();
+}
+function showDay(d) {
+  const order = ['E', 'D', 'L', 'N', 'A'];
+  let h = `<div class="day-detail"><h4>${fmt(d)} のメンバー</h4>`;
+  for (const k of order) {
+    const names = STAFF.map((s, i) => result.grid[i][d - 1] === k ? i : -1).filter(i => i >= 0);
+    if (!names.length) continue;
+    h += `<div class="dd-row"><span class="lab ${k}">${SH_FULL[k]}</span><span>${names.map(i => i === ME ? '<b style="color:#0f8a3f">鈴木（あなた）</b>' : STAFF[i].name).join('・')}</span></div>`;
+  }
+  const offs = STAFF.map((s, i) => result.grid[i][d - 1] === 'O' ? s.name : null).filter(Boolean);
+  h += `<div class="dd-row"><span class="lab" style="background:#bbb">休み</span><span style="color:#888">${offs.join('・')}</span></div></div>`;
+  $('dayDetail').innerHTML = h;
+}
+function openView() {
+  if (!result) {
+    addMsg('1月の勤務表はまだ公開されていません。\nできあがったらお知らせします🙏');
+    return;
+  }
+  if (step === 4) setStep(5);
+  renderView();
+  $('liffView').classList.add('open');
+}
+
+/* ---------- step / glow ---------- */
+function setStep(s) {
+  if (s >= 0) step = s;
+  const show = s < 0 ? null : s;
+  document.querySelectorAll('#prog i').forEach((el, i) => el.classList.toggle('on', i < step));
+  if (show !== null) {
+    $('gStep').textContent = show >= 7 ? 'COMPLETE' : `STEP ${show + 1}`;
+    $('gText').textContent = show >= 7 ? '体験は以上です。管理画面の勤務表のマスをタップすると、手動でも変更できます' : stepText[show];
+  }
+  refreshGlow(s < 0);
+}
+function glowTarget() {
+  switch (step) {
+    case 0: return rmOpen ? $('rmWish') : $('rmToggle');
+    case 1: {
+      if (myWish.length < 2) {
+        const next = SUGGEST.find(d => !myWish.includes(d));
+        if (next && myWish.length < 2) return document.querySelector(`#wishCal [data-d="${next}"]`);
+      }
+      return $('btnSend');
+    }
+    case 2: return $('btnGen');
+    case 3: return $('btnPub');
+    case 4: return $('fcView');
+    case 6: return $('tabAll');
+    case 5: return document.querySelector(`#viewCal [data-v="${result.grid[ME].indexOf('N') + 1}"]`);
+  }
+  return null;
+}
+function refreshGlow(off) {
+  document.querySelectorAll('.glow').forEach(el => el.classList.remove('glow'));
+  if (off) return;
+  const t = glowTarget();
+  if (t) {
+    t.classList.add('glow');
+    if (interacted && window.innerWidth < 760) {
+      const r = t.getBoundingClientRect();
+      if (r.top < 150 || r.bottom > window.innerHeight - 20) t.closest('.phone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', () => { interacted = true; }, true);
+$('rmToggle').onclick = () => {
+  rmOpen = !rmOpen;
+  $('rmGrid').classList.toggle('closed', !rmOpen);
+  $('rmArrow').textContent = rmOpen ? '▾' : '▴';
+  refreshGlow();
+};
+$('rmWish').onclick = () => {
+  if (step > 1) { addMsg('1月分の休み希望は提出済みです👍'); return; }
+  $('liffWish').classList.add('open');
+  if (step === 0) setStep(1);
+  $('startHint').style.display = 'none';
+};
+$('rmView').onclick = openView;
+$('rmNews').onclick = () => addMsg('📣 12月の行事\n・12/20(日) クリスマス会\n・12/31(木) 年越しそば');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.remove('open'));
+$('btnSend').onclick = async () => {
+  if (step !== 1 || !myWish.length) return;
+  setStep(-1);
+  $('liffWish').classList.remove('open');
+  await wait(350);
+  addMsg(`休み希望：${myWish.map(fmt).join('・')}`, { me: true, time: '20:15' });
+  await wait(600);
+  addMsg(`受け付けました！\n${myWish.map(fmt).join('・')}\n勤務表ができたらお知らせします😊`, { time: '20:15' });
+  // admin update
+  const av = $('av' + ME); av.className = ''; av.textContent = STAFF[ME].name + ' ✓';
+  $('wishNum').textContent = '10';
+  $('wishStatus').textContent = '全員そろいました'; $('wishStatus').style.color = '#1E9E5A';
+  $('btnGen').disabled = false;
+  $('genHint').textContent = 'ルールと休み希望をもとに、自動で組み上げます';
+  setStep(2);
+};
+$('btnGen').onclick = generateFlow;
+$('btnPub').onclick = publish;
+
+/* ---------- auto play ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function autoPlay() {
+  if (auto) { stopAuto(); return; }
+  auto = true; $('btnAuto').textContent = '⏸ 止める';
+  const go = async () => {
+    while (auto && step < 7) {
+      const t = glowTarget();
+      if (!t) { await wait(300); continue; }
+      await wait(step === 4 ? 1200 : 1000);
+      if (!auto) break;
+      t.click();
+      await wait(400);
+    }
+    stopAuto();
+  };
+  go();
+}
+function stopAuto() { auto = false; $('btnAuto').textContent = '▶ 自動で流す'; }
+$('btnAuto').onclick = autoPlay;
+
+function reset() {
+  stopAuto();
+  step = 0; myWish = []; result = null; viewDay = null; viewMode = 'me'; rmOpen = true;
+  $('rmGrid').classList.remove('closed'); $('rmArrow').textContent = '▾';
+  document.querySelectorAll('.liff').forEach(l => l.classList.remove('open'));
+  $('toast').classList.remove('show');
+  $('btnSend').disabled = true; $('selInfo').textContent = '日付を選んでください';
+  edited = new Set(); undoStack = []; editing = null; generating = false;
+  $('pickerBg').classList.remove('show'); $('editBar').style.display = 'none'; $('btnUndo').disabled = true;
+  $('issues').classList.remove('show');
+  $('pubHint').textContent = 'スタッフ全員のLINEに「勤務表ができました」と届きます';
+  $('startHint').style.display = '';
+  initChat(); buildWishCal(); buildAdmin();
+  setStep(0);
+}
+$('btnReset').onclick = reset;
+
+const ctr = $('controls');
+new IntersectionObserver(([e]) => ctr.classList.toggle('stuck', e.intersectionRatio < 1), { threshold: [1], rootMargin: '-1px 0px 0px 0px' }).observe(ctr);
+
+reset();
+})();
+</script>
+</body>
+</html>
