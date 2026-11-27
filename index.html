@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>介護施設の勤務表を、ボタン1つで。｜勤務表 自動作成 × LINE デモ</title>
-<meta name="description" content="休み希望はLINEで集めて、ルールどおりに勤務表を自動作成。介護施設（架空）を舞台にした体験デモです。">
-<meta property="og:title" content="介護施設の勤務表を、ボタン1つで。">
+<title>勤務表を、ボタン1つで。｜勤務表・シフト表 自動作成 × LINE デモ</title>
+<meta name="description" content="休み希望はLINEで集めて、ルールどおりに勤務表を自動作成。架空の介護施設を例にした体験デモです。">
+<meta property="og:title" content="勤務表を、ボタン1つで。｜体験デモ">
 <meta property="og:description" content="休み希望はLINEで集めて、ルールどおりに勤務表を自動作成。体験デモ">
 <meta property="og:type" content="website">
 <style>
@@ -230,6 +230,13 @@ table.sg{border-collapse:separate;border-spacing:0;font-size:10.5px}
 .ex-rules{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 18px;font-size:13.5px}
 .ex-rules li{list-style:none;padding-left:20px;position:relative}
 .ex-rules li::before{content:"✓";position:absolute;left:0;color:#1E9E5A;font-weight:900}
+.rule-groups{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.rule-groups h4{font-size:15px;margin-bottom:8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rule-groups h4 span{font-size:11.5px;font-weight:700;color:var(--accent-d);background:#F6E6D8;border-radius:999px;padding:1px 9px}
+.ex-rules.one{grid-template-columns:1fr}
+.other-ex{margin-top:12px;font-size:12.5px;color:var(--sub);background:#FBF7F0;border-radius:10px;padding:10px 12px;line-height:1.8}
+.other-ex b{color:var(--ink)}
+@media (max-width:820px){.rule-groups{grid-template-columns:1fr}}
 .notes{font-size:12px;color:var(--sub);padding:26px 0 50px;line-height:1.8}
 .notes li{list-style:none;padding-left:1em;text-indent:-1em}
 .notes li::before{content:"※"}
@@ -252,9 +259,9 @@ footer{border-top:1px solid var(--line);padding:18px 0 34px;text-align:center;fo
 </header>
 
 <section class="wrap hero">
-  <span class="eyebrow">体験デモ｜グループホーム ひだまり（架空）</span>
-  <h1>介護施設の勤務表を、<br><em>ボタン1つで。</em></h1>
-  <p>休み希望はLINEで集めて、施設のルールどおりに自動で組み上げます。<br>光っているボタンを順番に押してみてください。</p>
+  <span class="eyebrow">体験デモ｜介護施設・クリニック・飲食店などに</span>
+  <h1>職場の勤務表を、<br><em>ボタン1つで。</em></h1>
+  <p>休み希望はLINEで集めて、職場のルールどおりに自動で組み上げます。<br>このデモでは、架空の介護施設「グループホーム ひだまり」を例に体験できます。<br>光っているボタンを順番に押してみてください。</p>
 </section>
 
 <div class="controls" id="controls">
@@ -364,23 +371,30 @@ footer{border-top:1px solid var(--line);padding:18px 0 34px;text-align:center;fo
   </div>
 
   <section class="features">
-    <div class="feat"><div class="num">01</div><h3>ルールを守って、<br>ボタン1つで自動作成</h3><p>夜勤明けの休み、連勤の上限、夜勤できる人の条件…。施設のルールを一度設定すれば、毎月の勤務表づくりは数秒で終わります。手直しもマスをタップするだけで、ルールに合わない変更はその場でお知らせします。</p></div>
+    <div class="feat"><div class="num">01</div><h3>ルールを守って、<br>ボタン1つで自動作成</h3><p>夜勤明けの休み、連勤の上限、資格を持つ人の配置…。職場のルールを一度設定すれば、毎月の勤務表づくりは数秒で終わります。手直しもマスをタップするだけで、ルールに合わない変更はその場でお知らせします。</p></div>
     <div class="feat"><div class="num">02</div><h3>休み希望はLINEで集めて、<br>そのまま反映</h3><p>紙やメモで集めていた希望休を、スタッフがLINEから提出。集計や転記はもう要りません。提出状況もひと目でわかります。</p></div>
     <div class="feat"><div class="num">03</div><h3>スタッフは、<br>いつでもLINEで確認</h3><p>完成した勤務表はLINEのメニューから。休憩室の掲示板を見に行かなくても、自分のシフトも、全員の勤務表も、その日のメンバーもすぐわかります。</p></div>
   </section>
 
   <section class="rules-sec">
-    <h2>ルールは施設ごとにお作りします</h2>
-    <p>このデモでは下の7つを使っています。人数配置や資格、曜日ごとの条件など、実際の運用に合わせてヒアリングして組み込みます。</p>
-    <ul class="ex-rules">
-      <li>毎日の必要人数（早番1・日勤3・遅番1・夜勤1）</li>
-      <li>夜勤 → 明け → 休み の流れを自動で確保</li>
-      <li>休み希望はすべて反映</li>
-      <li>連続勤務は5日まで</li>
-      <li>遅番の翌日に早番を入れない</li>
-      <li>夜勤は経験者のみ（新人は除外）</li>
-      <li>夜勤回数・公休日数をみんなで均等に</li>
-    </ul>
+    <h2>ルールは職場ごとにお作りします</h2>
+    <p>基本のルールは標準で対応し、そこに職場独自のルールを組み合わせます。このデモの介護施設では、次のように設定しています。</p>
+    <div class="rule-groups">
+      <div><h4>基本ルール<span>どの職場でも標準で対応</span></h4>
+      <ul class="ex-rules one">
+        <li>毎日の必要人数（このデモは早番1・日勤3・遅番1・夜勤1）</li>
+        <li>休み希望はすべて反映</li>
+        <li>連続勤務は5日まで</li>
+        <li>夜勤回数・休みの日数をみんなで均等に</li>
+        <li>夜勤 → 明け → 休み の流れを確保（夜勤がある職場）</li>
+      </ul></div>
+      <div><h4>このデモの独自ルール<span>職場ごとに5項目まで</span></h4>
+      <ul class="ex-rules one">
+        <li>遅番の翌日に早番を入れない</li>
+        <li>夜勤は経験者のみ（新人は除外）</li>
+      </ul>
+      <p class="other-ex"><b>ほかの職場では、たとえば</b><br>病院：当直の前日・翌日は待機に入れない<br>飲食店：土日は3人体制<br>美容室：パートさんは週3日まで</p></div>
+    </div>
   </section>
 
   <ul class="notes">
@@ -815,7 +829,7 @@ function renderView() {
     $('viewBody').innerHTML = tabs + `<p class="note-s">スタッフ10名の1月の勤務表です（← 横にスクロール）。あなたの行は緑色です。</p>
       <div class="grid-wrap" id="allWrap">${gridHTML(result, true, true)}</div>
       <div class="legend"><span><i class="E"></i>早番</span><span><i class="D"></i>日勤</span><span><i class="L"></i>遅番</span><span><i class="N"></i>夜勤</span><span><i class="A"></i>明け</span><span>・ 休み</span></div>
-      <p class="note-s" style="margin-top:12px">交換の相談や、誰と同じ勤務かの確認に。施設の方針に合わせて「自分のシフトだけ見せる」設定にもできます。</p>`;
+      <p class="note-s" style="margin-top:12px">交換の相談や、誰と同じ勤務かの確認に。職場の方針に合わせて「自分のシフトだけ見せる」設定にもできます。</p>`;
     bindTabs();
     return;
   }
